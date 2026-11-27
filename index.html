@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ta-lim.uz — Ko'p rolli Elektron Ta'lim Tizimi (eLMS)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+    .active-nav { background-color: rgba(255, 255, 255, 0.15); color: white; border-left: 4px solid #60a5fa; }
+  </style>
+</head>
+<body class="h-screen overflow-hidden">
+
+  <!-- LOGIN / KIRISH OYNASI -->
+  <div id="login-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8 border border-gray-100">
+      <div class="flex items-center justify-center space-x-3 mb-6">
+        <div class="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center text-2xl shadow-md">
+          <i class="fas fa-graduation-cap"></i>
+        </div>
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900 tracking-tight">TA-LIM.UZ</h2>
+          <p class="text-xs text-gray-500">Elektron Ta'lim Tizimiga Kirish</p>
+        </div>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Rolni tanlang</label>
+          <select id="login-role" onchange="fillDemoCredentials()" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+            <option value="student">Talaba</option>
+            <option value="teacher">O'qituvchi</option>
+            <option value="admin">Admin (Dekanat)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Login (ID yoki Email)</label>
+          <input id="login-username" type="text" required value="210458" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="ID yoki foydalanuvchi nomi">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Parol</label>
+          <input id="login-password" type="password" required value="••••••••" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Parolni kiriting">
+        </div>
+
+        <div id="login-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition flex items-center justify-center space-x-2">
+          <i class="fas fa-sign-in-alt"></i>
+          <span>Tizimga kirish</span>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-gray-100">
+        <p class="text-xs text-gray-400 text-center mb-2.5">Tezkor kirish (Demo):</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="quickLogin('student')" class="text-xs py-2 px-2 rounded-lg bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 transition">Talaba</button>
+          <button type="button" onclick="quickLogin('teacher')" class="text-xs py-2 px-2 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100 transition">O'qituvchi</button>
+          <button type="button" onclick="quickLogin('admin')" class="text-xs py-2 px-2 rounded-lg bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 transition">Admin</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASOSIY ILOVA KONTAYNERI -->
+  <div id="app-shell" class="hidden flex h-screen overflow-hidden">
+    <!-- Yon menyu (Sidebar) -->
+    <aside id="sidebar" class="w-64 bg-blue-900 text-blue-100 flex flex-col justify-between hidden md:flex transition-colors duration-300">
+      <div>
+        <div class="p-6 flex items-center space-x-3 border-b border-white/10">
+          <i class="fas fa-graduation-cap text-2xl text-blue-300"></i>
+          <div>
+            <span class="text-xl font-bold tracking-wider text-white block">TA-LIM.UZ</span>
+            <span id="sidebar-role-label" class="text-xs text-blue-300 uppercase tracking-widest">Talaba moduli</span>
+          </div>
+        </div>
+        <!-- Dinamik menyu -->
+        <nav id="sidebar-nav" class="mt-6 space-y-1"></nav>
+      </div>
+
+      <div class="p-4 border-t border-white/10 text-xs text-blue-200 space-y-1">
+        <p><i class="far fa-calendar-alt mr-1.5"></i> O'quv yili: 2026–2027</p>
+        <p><i class="far fa-clock mr-1.5"></i> Semestr: 1-semestr (Kuzgi)</p>
+      </div>
+    </aside>
+
+    <!-- Asosiy kontent qismi -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+      <!-- Yuqori panel (Header) -->
+      <header class="bg-white shadow-sm h-16 flex items-center justify-between px-6 z-10">
+        <div class="flex items-center space-x-3">
+          <button onclick="toggleMobileMenu()" class="md:hidden text-gray-600 hover:text-gray-900">
+            <i class="fas fa-bars text-xl"></i>
+          </button>
+          <h1 id="page-title" class="text-xl font-semibold text-gray-800">Bosh sahifa</h1>
+        </div>
+
+        <div class="flex items-center space-x-3 sm:space-x-4">
+          <!-- Rolni almashtirish (Demo uchun) -->
+          <div class="flex items-center space-x-2 bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200">
+            <span class="text-xs text-gray-500 font-medium hidden sm:inline">Rol:</span>
+            <select id="role-selector" onchange="switchRole(this.value)" class="bg-transparent text-sm font-bold text-blue-800 focus:outline-none cursor-pointer">
+              <option value="student">Talaba (Otabek X.)</option>
+              <option value="teacher">O'qituvchi (dots. A. Karimov)</option>
+              <option value="admin">Admin (Dekanat)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center space-x-2 border-l pl-3 sm:pl-4">
+            <div id="user-avatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">OX</div>
+            <div class="text-sm hidden md:block">
+              <p id="user-name" class="font-medium text-gray-700">Otabek Xayriddinov</p>
+              <p id="user-sub" class="text-xs text-gray-500">ID: 210458 | KI-21 guruh</p>
+            </div>
+          </div>
+
+          <button onclick="logout()" title="Tizimdan chiqish" class="text-xs sm:text-sm bg-red-50 hover:bg-red-100 text-red-600 font-medium px-3 py-1.5 rounded-lg border border-red-200 transition flex items-center space-x-1.5">
+            <i class="fas fa-sign-out-alt"></i>
+            <span class="hidden sm:inline">Chiqish</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dinamik sahifalar konteyneri -->
+      <main id="main-content" class="flex-1 overflow-y-auto p-6"></main>
+    </div>
+  </div>
+
+  <!-- Toast xabarnoma -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center space-x-2">
+    <i class="fas fa-check-circle text-green-400"></i>
+    <span id="toast-msg" class="text-sm font-medium">Muvaffaqiyatli saqlandi!</span>
+  </div>
+
+  <script>
+    const appData = {
+      currentRole: 'student',
+      currentTab: 'dashboard',
+      selectedDay: 'Barchasi',
+      selectedGroup: 'Barchasi',
+      courses: [
+        { id: 1, name: "Web dasturlash texnologiyalari", teacher: "dots. A. Karimov", credits: 6, progress: 82, grade: 88, status: "Faol" },
+        { id: 2, name: "Ma'lumotlar bazasi (SQL/NoSQL)", teacher: "katta o'qit. M. Aliyeva", credits: 5, progress: 70, grade: 84, status: "Faol" },
+        { id: 3, name: "Sun'iy intellekt asoslari", teacher: "prof. B. Tursunov", credits: 6, progress: 65, grade: 91, status: "Faol" },
+        { id: 4, name: "Algoritmlar va ma'lumotlar tuzilmasi", teacher: "dots. S. Rahimov", credits: 5, progress: 90, grade: 95, status: "Yakunlangan" }
+      ],
+      assignments: [
+        { id: 101, course: "Web dasturlash", title: "3-Amaliy ish: REST API yaratish", deadline: "2026-12-02", status: "Topshirilmagan", maxScore: 20 },
+        { id: 102, course: "Ma'lumotlar bazasi", title: "ER-diagramma loyihalash", deadline: "2026-11-29", status: "Tekshirilmoqda", maxScore: 15 },
+        { id: 103, course: "Sun'iy intellekt", title: "Neyron tarmoqlar bo'yicha laboratoriya", deadline: "2026-11-20", status: "Baholangan (18/20)", maxScore: 20 }
+      ],
+      schedule: [
+        { id: 1, day: "Dushanba", hours: 2, time: "09:00 - 10:20", subject: "Web dasturlash texnologiyalari (Ma'ruza)", room: "A-304", teacher: "dots. A. Karimov", group: "KI-21" },
+        { id: 2, day: "Dushanba", hours: 2, time: "10:30 - 11:50", subject: "Ma'lumotlar bazasi (Amaliy)", room: "B-201", teacher: "M. Aliyeva", group: "KI-21" },
+        { id: 3, day: "Seshanba", hours: 2, time: "13:30 - 14:50", subject: "Sun'iy intellekt asoslari (Laboratoriya)", room: "Lab-4", teacher: "prof. B. Tursunov", group: "KI-22" },
+        { id: 4, day: "Chorshanba", hours: 2, time: "09:00 - 10:20", subject: "Algoritmlar va ma'lumotlar tuzilmasi", room: "A-108", teacher: "dots. S. Rahimov", group: "KI-21" },
+        { id: 5, day: "Payshanba", hours: 2, time: "11:00 - 12:20", subject: "Kompyuter tarmoqlari (Amaliy)", room: "Lab-2", teacher: "dots. A. Karimov", group: "AT-15" },
+        { id: 6, day: "Juma", hours: 2, time: "09:00 - 10:20", subject: "Sun'iy intellekt asoslari (Ma'ruza)", room: "A-301", teacher: "prof. B. Tursunov", group: "KI-22" }
+      ],
+      studentsList: [
+        { id: "210458", name: "Otabek Xayriddinov", group: "KI-21", missedHours: 4, score: 88 },
+        { id: "210459", name: "Madina Rustamova", group: "KI-21", missedHours: 0, score: 94 },
+        { id: "210460", name: "Jasurbek Qodirov", group: "KI-21", missedHours: 12, score: 76 },
+        { id: "210461", name: "Nilufar Sobirova", group: "KI-21", missedHours: 6, score: 85 }
+      ]
+    };
+
+    const roleConfigs = {
+      student: {
+        label: "Talaba moduli",
+        defaultLogin: "210458",
+        theme: "bg-blue-900",
+        avatar: "OX",
+        avatarBg: "bg-blue-600",
+        name: "Otabek Xayriddinov",
+        sub: "ID: 210458 | KI-21 guruh",
+        menu: [
+          { id: "dashboard", icon: "fa-home", label: "Bosh sahifa" },
+          { id: "courses", icon: "fa-book-open", label: "Mening fanlarim" },
+          { id: "assignments", icon: "fa-tasks", label: "Topshiriqlar" },
+          { id: "schedule", icon: "fa-calendar-week", label: "Dars jadvali" }
+        ]
+      },
+      teacher: {
+        label: "O'qituvchi moduli",
+        defaultLogin: "karimov.a",
+        theme: "bg-emerald-900",
+        avatar: "AK",
+        avatarBg: "bg-emerald-600",
+        name: "dots. Akmal Karimov",
+        sub: "Kafedra: Axborot texnologiyalari",
+        menu: [
+          { id: "dashboard", icon: "fa-chart-line", label: "O'qituvchi paneli" },
+          { id: "grading", icon: "fa-check-double", label: "Baholash va Jurnal" },
+          { id: "schedule", icon: "fa-calendar-week", label: "Dars jadvali" },
+          { id: "materials", icon: "fa-folder-plus", label: "Dars materiallari" }
+        ]
+      },
+      admin: {
+        label: "Dekanat / Admin",
+        defaultLogin: "dekanat.ki",
+        theme: "bg-slate-900",
+        avatar: "AD",
+        avatarBg: "bg-slate-700",
+        name: "Dekanat Boshqaruvi",
+        sub: "Kompyuter injiniringi fakulteti",
+        menu: [
+          { id: "dashboard", icon: "fa-university", label: "Umumiy statistika" },
+          { id: "users", icon: "fa-users-cog", label: "Talabalar va Guruhlar" },
+          { id: "schedule", icon: "fa-calendar-week", label: "Dars jadvali" },
+          { id: "reports", icon: "fa-file-export", label: "Hisobotlar" }
+        ]
+      }
+    };
+
+    function fillDemoCredentials() {
+      const role = document.getElementById('login-role').value;
+      document.getElementById('login-username').value = roleConfigs[role].defaultLogin;
+      document.getElementById('login-password').value = "123456";
+      document.getElementById('login-error').classList.add('hidden');
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      const role = document.getElementById('login-role').value;
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+      const errEl = document.getElementById('login-error');
+
+      if (!username || !password) {
+        errEl.innerText = "Iltimos, login va parolni kiriting.";
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('role-selector').value = role;
+      switchRole(role, false);
+      showToast(`Xush kelibsiz! (${roleConfigs[role].name})`);
+    }
+
+    function quickLogin(role) {
+      document.getElementById('login-role').value = role;
+      fillDemoCredentials();
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('role-selector').value = role;
+      switchRole(role, false);
+      showToast(`${roleConfigs[role].label}ga kirildi`);
+    }
+
+    function logout() {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      fillDemoCredentials();
+      showToast("Tizimdan chiqildi");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+    }
+
+    function toggleMobileMenu() {
+      const sb = document.getElementById('sidebar');
+      sb.classList.toggle('hidden');
+      sb.classList.toggle('fixed');
+      sb.classList.toggle('inset-y-0');
+      sb.classList.toggle('left-0');
+      sb.classList.toggle('z-40');
+    }
+
+    function switchRole(role, notify = true) {
+      appData.currentRole = role;
+      const cfg = roleConfigs[role];
+      appData.currentTab = cfg.menu[0].id;
+      appData.selectedDay = 'Barchasi';
+      appData.selectedGroup = 'Barchasi';
+
+      const sidebar = document.getElementById('sidebar');
+      sidebar.className = `w-64 ${cfg.theme} text-blue-100 flex flex-col justify-between hidden md:flex transition-colors duration-300`;
+
+      document.getElementById('sidebar-role-label').innerText = cfg.label;
+      document.getElementById('user-avatar').innerText = cfg.avatar;
+      document.getElementById('user-avatar').className = `w-9 h-9 rounded-full ${cfg.avatarBg} text-white flex items-center justify-center font-bold`;
+      document.getElementById('user-name').innerText = cfg.name;
+      document.getElementById('user-sub').innerText = cfg.sub;
+
+      renderSidebar();
+      renderContent();
+      if (notify) showToast(`${cfg.label}ga o'tildi`);
+    }
+
+    function switchTab(tabId) {
+      appData.currentTab = tabId;
+      renderSidebar();
+      renderContent();
+    }
+
+    function selectDayFilter(day) {
+      appData.selectedDay = day;
+      renderContent();
+    }
+
+    function selectGroupFilter(group) {
+      appData.selectedGroup = group;
+      renderContent();
+    }
+
+    function addScheduleItem(event, prefix = 'sched') {
+      event.preventDefault();
+      const day = document.getElementById(`${prefix}-day`).value;
+      const group = document.getElementById(`${prefix}-group`).value;
+      const hours = Math.max(1, Number(document.getElementById(`${prefix}-hours`).value) || 2);
+      const time = document.getElementById(`${prefix}-time`).value.trim();
+      const subject = document.getElementById(`${prefix}-subject`).value.trim();
+      const room = document.getElementById(`${prefix}-room`).value.trim();
+      const teacherEl = document.getElementById(`${prefix}-teacher`);
+      const teacher = teacherEl
+        ? teacherEl.value.trim()
+        : (appData.currentRole === 'teacher' ? roleConfigs.teacher.name : "dots. A. Karimov");
+
+      if (!subject || !time || !room) {
+        showToast("Dars nomi, soat/vaqt va xonani kiriting!");
+        return;
+      }
+
+      appData.schedule.push({
+        id: Date.now(),
+        day,
+        hours,
+        time,
+        subject,
+        room,
+        teacher: teacher || "Dekanat tayinladi",
+        group
+      });
+
+      renderContent();
+      showToast(`Dekanat tomonidan "${subject}" (${hours} soat) qo'shildi!`);
+    }
+
+    function deleteScheduleItem(id) {
+      appData.schedule = appData.schedule.filter(s => s.id !== id);
+      renderContent();
+      showToast("Dars jadvaldan o'chirildi");
+    }
+
+    function renderSidebar() {
+      const cfg = roleConfigs[appData.currentRole];
+      const nav = document.getElementById('sidebar-nav');
+      nav.innerHTML = cfg.menu.map(item => `
+        <button onclick="switchTab('${item.id}')" class="w-full flex items-center space-x-3 px-6 py-3 text-sm font-medium transition hover:bg-white/10 ${appData.currentTab === item.id ? 'active-nav' : 'text-white/75'}">
+          <i class="fas ${item.icon} w-5 text-center"></i>
+          <span>${item.label}</span>
+        </button>
+      `).join('');
+
+      const activeItem = cfg.menu.find(m => m.id === appData.currentTab);
+      document.getElementById('page-title').innerText = activeItem ? activeItem.label : 'Bosh sahifa';
+    }
+
+    function submitAssignment(id) {
+      const item = appData.assignments.find(a => a.id === id);
+      if (item) {
+        item.status = "Tekshirilmoqda";
+        renderContent();
+        showToast("Topshiriq muvaffaqiyatli yuklandi!");
+      }
+    }
+
+    function updateGrade(index, val) {
+      const num = Math.max(0, Math.min(100, Number(val) || 0));
+      appData.studentsList[index].score = num;
+      showToast(`${appData.studentsList[index].name} bahosi yangilandi: ${num} ball`);
+    }
+
+    function updateMissedHours(index, val) {
+      const hours = Math.max(0, Number(val) || 0);
+      appData.studentsList[index].missedHours = hours;
+      renderContent();
+      showToast(`${appData.studentsList[index].name}: qoldirilgan dars ${hours} soat`);
+    }
+
+    function renderStudentsTable(editable = false) {
+      return `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
+              <tr>
+                <th class="p-3">ID</th>
+                <th class="p-3">F.I.Sh</th>
+                <th class="p-3">Guruh</th>
+                <th class="p-3">Qoldirilgan dars (soat)</th>
+                <th class="p-3">Joriy ball (100)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 text-sm">
+              ${appData.studentsList.map((st, idx) => `
+                <tr>
+                  <td class="p-3 text-gray-500">${st.id}</td>
+                  <td class="p-3 font-medium text-gray-800">${st.name}</td>
+                  <td class="p-3 text-gray-600">${st.group}</td>
+                  <td class="p-3">
+                    ${editable
+                      ? `<input type="number" min="0" max="200" value="${st.missedHours}" onchange="updateMissedHours(${idx}, this.value)"
+                          class="w-24 border border-gray-300 rounded-md px-2 py-1 text-center font-bold ${st.missedHours >= 10 ? 'text-red-600' : 'text-amber-700'} focus:border-blue-500 focus:outline-none">`
+                      : `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${st.missedHours >= 10 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">${st.missedHours} soat</span>`}
+                  </td>
+                  <td class="p-3">
+                    ${editable
+                      ? `<input type="number" min="0" max="100" value="${st.score}" onchange="updateGrade(${idx}, this.value)"
+                          class="w-20 border border-gray-300 rounded-md px-2 py-1 text-center font-bold text-gray-800 focus:border-emerald-500 focus:outline-none">`
+                      : `<span class="font-bold text-blue-700">${st.score} ball</span>`}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderDeanAddLessonForm(prefix = 'sched') {
+      return `
+        <form onsubmit="addScheduleItem(event, '${prefix}')" class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-800"><i class="fas fa-plus-circle text-blue-600 mr-1.5"></i> Dekanat: Yangi dars nomi va dars soatini qo'shish</h3>
+            <span class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md font-semibold">Dekanat boshqaruvi</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div class="lg:col-span-2">
+              <label class="block text-xs text-gray-500 mb-1">Dars nomi</label>
+              <input id="${prefix}-subject" type="text" required placeholder="Masalan: Operatsion tizimlar (Ma'ruza)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Dars soati</label>
+              <input id="${prefix}-hours" type="number" min="1" max="12" value="2" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Dars vaqti</label>
+              <input id="${prefix}-time" type="text" value="09:00 - 10:20" required placeholder="09:00 - 10:20" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Hafta kuni</label>
+              <select id="${prefix}-day" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
+                <option>Dushanba</option>
+                <option>Seshanba</option>
+                <option>Chorshanba</option>
+                <option>Payshanba</option>
+                <option>Juma</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Guruh</label>
+              <select id="${prefix}-group" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
+                <option value="KI-21">KI-21</option>
+                <option value="KI-22">KI-22</option>
+                <option value="AT-15">AT-15</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Xona</label>
+              <input id="${prefix}-room" type="text" value="A-204" required placeholder="Xona raqami (A-204)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">O'qituvchi</label>
+              <input id="${prefix}-teacher" type="text" value="dots. A. Karimov" placeholder="O'qituvchi F.I.Sh" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2 text-sm font-semibold transition shadow-sm">
+                <i class="fas fa-check mr-1.5"></i> Darsni jadvalga qo'shish
+              </button>
+            </div>
+          </div>
+        </form>
+      `;
+    }
+
+    function renderScheduleView(canManage = false) {
+      const days = ["Barchasi", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma"];
+      const groups = ["Barchasi", "KI-21", "KI-22", "AT-15"];
+
+      const filtered = appData.schedule.filter(s => {
+        const dayMatch = appData.selectedDay === 'Barchasi' || s.day === appData.selectedDay;
+        const groupMatch = appData.selectedGroup === 'Barchasi' || s.group === appData.selectedGroup;
+        return dayMatch && groupMatch;
+      });
+
+      const totalHours = filtered.reduce((sum, item) => sum + (Number(item.hours) || 2), 0);
+
+      return `
+        <div class="space-y-6">
+          ${canManage ? renderDeanAddLessonForm('sched') : ''}
+
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div class="flex flex-col gap-3 mb-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-bold text-gray-800">Haftalik dars jadvali</h2>
+                  <p class="text-xs text-gray-500">Guruh: <b>${appData.selectedGroup}</b> • Kun: <b>${appData.selectedDay}</b> • Jami dars soati: <b class="text-blue-700">${totalHours} soat</b></p>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${groups.map(g => `
+                    <button onclick="selectGroupFilter('${g}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${appData.selectedGroup === g ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'}">
+                      ${g}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                ${days.map(d => `
+                  <button onclick="selectDayFilter('${d}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${appData.selectedDay === d ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}">
+                    ${d}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              ${filtered.length ? filtered.map(s => `
+                <div class="flex flex-wrap items-center justify-between p-4 rounded-xl border border-gray-100 hover:bg-gray-50 transition gap-2">
+                  <div class="flex items-center space-x-4">
+                    <span class="w-24 font-bold text-blue-800 text-sm">${s.day}</span>
+                    <div>
+                      <p class="font-semibold text-gray-800">${s.subject}</p>
+                      <p class="text-xs text-gray-500">${s.teacher} • Guruh: <b class="text-indigo-700">${s.group}</b></p>
+                    </div>
+                  </div>
+                  <div class="flex items-center flex-wrap gap-2">
+                    <span class="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded-md font-bold">${s.hours || 2} soat</span>
+                    <span class="text-xs bg-gray-100 text-gray-700 px-3 py-1 rounded-md font-medium">Xona: ${s.room}</span>
+                    <span class="text-xs bg-blue-100 text-blue-800 px-3 py-1 rounded-md font-bold">${s.time}</span>
+                    ${canManage ? `
+                      <button onclick="deleteScheduleItem(${s.id})" title="Darsni o'chirish" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2.5 py-1 rounded-md font-semibold transition">
+                        <i class="fas fa-trash-alt mr-1"></i> O'chirish
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `).join('') : `<p class="text-sm text-gray-500 text-center py-6">Tanlangan filtr bo'yicha darslar topilmadi.</p>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderContent() {
+      const main = document.getElementById('main-content');
+      const role = appData.currentRole;
+      const tab = appData.currentTab;
+      const currentStudent = appData.studentsList[0];
+
+      if (role === 'student') {
+        if (tab === 'dashboard') {
+          main.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+              <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-sm text-gray-500">Qoldirilgan dars soati</p>
+                <p class="text-3xl font-bold text-amber-600 mt-1">${currentStudent.missedHours} soat</p>
+                <span class="text-xs text-gray-400">1-semestr davomida</span>
+              </div>
+              <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-sm text-gray-500">To'plangan kreditlar</p>
+                <p class="text-3xl font-bold text-indigo-600 mt-1">120 / 240</p>
+                <span class="text-xs text-gray-400">3-kurs (Bakalavr)</span>
+              </div>
+              <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-sm text-gray-500">Faol topshiriqlar</p>
+                <p class="text-3xl font-bold text-blue-600 mt-1">2 ta</p>
+                <span class="text-xs text-red-500">Yaqin dedlayn: 2-dekabr</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Fanlar o'zlashtirilishi</h2>
+                <div class="space-y-4">
+                  ${appData.courses.map(c => `
+                    <div>
+                      <div class="flex justify-between text-sm mb-1">
+                        <span class="font-medium text-gray-700">${c.name}</span>
+                        <span class="font-bold text-blue-700">${c.grade} ball (${c.progress}%)</span>
+                      </div>
+                      <div class="w-full bg-gray-200 rounded-full h-2.5">
+                        <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${c.progress}%"></div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Dars jadvali (Yaqin darslar)</h2>
+                <div class="space-y-3">
+                  ${appData.schedule.slice(0, 3).map(s => `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                      <div>
+                        <p class="font-semibold text-gray-800 text-sm">${s.day}: ${s.subject}</p>
+                        <p class="text-xs text-gray-500">${s.teacher} • Xona: ${s.room} (${s.hours || 2} soat)</p>
+                      </div>
+                      <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded-md">${s.time}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (tab === 'courses') {
+          main.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              ${appData.courses.map(c => `
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
+                  <div>
+                    <div class="flex justify-between items-start">
+                      <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700">${c.credits} Kredit</span>
+                      <span class="text-xs font-medium text-gray-500">${c.status}</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-800 mt-3">${c.name}</h3>
+                    <p class="text-sm text-gray-500 mt-1"><i class="fas fa-user-tie mr-1.5"></i> ${c.teacher}</p>
+                  </div>
+                  <div class="mt-5 pt-4 border-t flex items-center justify-between">
+                    <span class="text-sm font-semibold text-gray-700">Joriy reyting: <b class="text-blue-700">${c.grade}/100</b></span>
+                    <button onclick="showToast('${c.name} resurslari yuklanmoqda...')" class="text-sm bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg transition">Kirish</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else if (tab === 'assignments') {
+          main.innerHTML = `
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
+                  <tr>
+                    <th class="p-4">Fan</th>
+                    <th class="p-4">Topshiriq nomi</th>
+                    <th class="p-4">Muddat</th>
+                    <th class="p-4">Holati</th>
+                    <th class="p-4 text-right">Amal</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                  ${appData.assignments.map(a => `
+                    <tr>
+                      <td class="p-4 font-medium text-gray-800">${a.course}</td>
+                      <td class="p-4 text-gray-600">${a.title}</td>
+                      <td class="p-4 text-gray-500">${a.deadline}</td>
+                      <td class="p-4">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium ${a.status === 'Topshirilmagan' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">
+                          ${a.status}
+                        </span>
+                      </td>
+                      <td class="p-4 text-right">
+                        ${a.status === 'Topshirilmagan'
+                          ? `<button onclick="submitAssignment(${a.id})" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-700">Fayl yuklash</button>`
+                          : `<span class="text-gray-400 text-xs">Yuborilgan</span>`}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else if (tab === 'schedule') {
+          main.innerHTML = renderScheduleView(false);
+        }
+      }
+
+      else if (role === 'teacher') {
+        if (tab === 'schedule') {
+          main.innerHTML = renderScheduleView(false);
+        } else if (tab === 'dashboard' || tab === 'grading') {
+          main.innerHTML = `
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                <div>
+                  <h2 class="text-lg font-bold text-gray-800">Talabalar ro'yxati, qoldirilgan soat va jurnal — KI-21</h2>
+                  <p class="text-xs text-gray-500">Fan: Web dasturlash texnologiyalari</p>
+                </div>
+                <button onclick="showToast('Jurnal va qoldirilgan soatlar saqlandi!')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                  <i class="fas fa-save mr-1.5"></i> Saqlash
+                </button>
+              </div>
+              ${renderStudentsTable(true)}
+            </div>
+          `;
+        } else {
+          main.innerHTML = `
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-xl">
+              <h2 class="text-lg font-bold text-gray-800 mb-4">Yangi o'quv materiali yuklash</h2>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Mavzu nomi</label>
+                  <input type="text" placeholder="Masalan: 4-Ma'ruza. JavaScript Async/Await" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Guruhni tanlang</label>
+                  <select class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                    <option>KI-21 guruh</option>
+                    <option>KI-22 guruh</option>
+                    <option>AT-15 guruh</option>
+                  </select>
+                </div>
+                <button onclick="showToast('Material talabalarga yuborildi!')" class="bg-emerald-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700">
+                  Yuklash va e'lon qilish
+                </button>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      else if (role === 'admin') {
+        if (tab === 'schedule') {
+          main.innerHTML = renderScheduleView(true);
+        } else {
+          const totalMissed = appData.studentsList.reduce((acc, s) => acc + s.missedHours, 0);
+          const totalLessonsHours = appData.schedule.reduce((acc, s) => acc + (Number(s.hours) || 2), 0);
+          main.innerHTML = `
+            <div class="space-y-6">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                  <p class="text-sm text-gray-500">Jami dars soatlari</p>
+                  <p class="text-3xl font-bold text-blue-700 mt-1">${totalLessonsHours} soat</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                  <p class="text-sm text-gray-500">Qoldirilgan dars soatlari (KI-21)</p>
+                  <p class="text-3xl font-bold text-amber-600 mt-1">${totalMissed} soat</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                  <p class="text-sm text-gray-500">O'rtacha o'zlashtirish</p>
+                  <p class="text-3xl font-bold text-emerald-600 mt-1">84.2%</p>
+                </div>
+              </div>
+
+              ${renderDeanAddLessonForm('dean-dash')}
+
+              <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                  <h2 class="text-lg font-bold text-gray-800">Talabalar ro'yxati va qoldirilgan dars soatlari</h2>
+                  <button onclick="showToast('Excel hisobot yuklab olindi!')" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-900">
+                    <i class="fas fa-download mr-1.5"></i> Hisobot (.xlsx)
+                  </button>
+                </div>
+                ${renderStudentsTable(false)}
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+
+    fillDemoCredentials();
+    switchRole('student', false);
+  </script>
+</body>
+</html>
